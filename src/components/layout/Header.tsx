@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Link as ScrollLink } from 'react-scroll';
+import { Events, Link as ScrollLink } from 'react-scroll';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { EASE_OUT_EXPO } from '../../lib/motion';
 
 interface HeaderProps {
@@ -44,6 +45,7 @@ type Entrance = { ready: false } | { ready: true; animate: boolean };
 const Header: React.FC<HeaderProps> = ({ activeSection }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [entrance, setEntrance] = useState<Entrance>({ ready: false });
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     let frame = 0;
@@ -72,12 +74,39 @@ const Header: React.FC<HeaderProps> = ({ activeSection }) => {
     };
   }, []);
 
+  /*
+   * Move focus with the viewport.
+   *
+   * react-scroll's Link prevents default and animates window.scrollTo itself,
+   * so the document's focus never leaves the header anchor. A keyboard user who
+   * activated `100` saw Contact on screen, then found their next Tab going to
+   * the next nav item rather than into the section they had just jumped to —
+   * the viewport and the focus point in different parts of the document. This
+   * is the same defect as a skip link that does not move focus, applied to the
+   * whole navigation.
+   *
+   * Registered once for every ScrollLink on the page, the hero's scroll cue
+   * included. tabindex is added only to receive focus and removed on blur, so
+   * the section never becomes a tab stop of its own.
+   */
+  useEffect(() => {
+    Events.scrollEvent.register('end', (to: string) => {
+      const target = typeof to === 'string' ? document.getElementById(to) : null;
+      if (!target) return;
+      target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+      target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+    });
+    return () => Events.scrollEvent.remove('end');
+  }, []);
+
   // Held back one frame so the entrance animation is never played from the wrong
   // starting state. `aria-hidden` on a nav that exists for one frame is noise, so
   // rendering nothing is the right call here.
   if (!entrance.ready) return null;
 
   const { animate } = entrance;
+
 
   const linkClass = (id: string) =>
     `relative font-mono text-sm cursor-pointer transition-colors rounded
@@ -118,6 +147,8 @@ const Header: React.FC<HeaderProps> = ({ activeSection }) => {
           // supplied for screen readers and for the browser's link preview.
           aria-label={item.name}
           aria-current={activeSection === item.id ? 'true' : undefined}
+          // The only place a sighted mouse user can resolve the digit, and the
+          // browser's own link preview in the status bar.
           title={item.name}
           className={`${linkClass(item.id)} ${HIT_AREA} ${
             HIT_AREA_X[variant]
@@ -141,15 +172,26 @@ const Header: React.FC<HeaderProps> = ({ activeSection }) => {
       initial={animate ? { y: -100 } : false}
       animate={{ y: 0 }}
       transition={animate ? { duration: 0.6, delay: 0.95, ease: EASE_OUT_EXPO } : { duration: 0 }}
-      className={`fixed top-0 left-0 right-0 z-50 transition-[padding,background-color,box-shadow]
+      className={`site-header fixed top-0 left-0 right-0 z-50 transition-[padding,background-color,box-shadow]
                   duration-300 ${isScrolled ? 'py-3 liquid-glass' : 'py-5 bg-transparent'}`}
     >
+      {/*
+        Digits only, by design. A visible legend naming the active section was
+        tried here and removed: the numbers are the idea, and spelling them out
+        undercuts it. The section names are still carried per link in
+        `aria-label` and `title`, so screen readers announce them and desktop
+        browsers show them on hover and in the status bar.
+
+        One nav, chosen in JS, rather than two in the markup with one hidden by
+        a breakpoint class. Both variants used to ship on every page load — ten
+        anchors and ten motion wrappers where five are ever visible, half of
+        them permanently display:none. useIsMobile reads its matchMedia
+        synchronously in the state initialiser, so the first paint already has
+        the right one and the breakpoint stays the same 768px as `md`.
+      */}
       <div className="max-w-7xl mx-auto px-6 flex items-center justify-center">
-        <nav aria-label="Sections" className="hidden md:flex items-center gap-10">
-          {renderNav('desktop')}
-        </nav>
-        <nav aria-label="Sections" className="flex md:hidden items-center gap-6">
-          {renderNav('mobile')}
+        <nav aria-label="Sections" className={`flex items-center ${isMobile ? 'gap-6' : 'gap-10'}`}>
+          {renderNav(isMobile ? 'mobile' : 'desktop')}
         </nav>
       </div>
     </motion.header>

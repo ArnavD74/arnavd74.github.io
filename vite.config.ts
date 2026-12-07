@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { experiences } from './src/data/experience';
 
 /**
  * Content-Security-Policy, injected into the built index.html only.
@@ -85,8 +86,72 @@ const noscriptPreviewPlugin = (): Plugin => ({
   },
 });
 
+/**
+ * Keeps the no-JS fallback honest about the role history.
+ *
+ * The same facts are stated in three hand-maintained places: src/data/experience.ts
+ * (the app), the <noscript> block in index.html (what a JS-less fetcher and most
+ * AI crawlers see), and public/llms.txt. They have drifted before — commit
+ * a86501a is "Correct the Sr Instructor date in the fallback copies" — and
+ * nothing catches it, because the fallback is invisible in a normal browser.
+ *
+ * Generating the block was the obvious move and the wrong one: the fallback is a
+ * deliberately curated subset of seven entries with its own wording, so deriving
+ * it would have changed what it says. This asserts instead. Each <li> carries the
+ * id of the entry it restates, and the build fails if the period shown no longer
+ * matches that entry — or any of its sub-roles, since the Code Ninjas row quotes
+ * a sub-role's dates rather than the company's.
+ *
+ * Runs in dev too, so drift surfaces the moment the data file is edited.
+ */
+const DASH = /&ndash;|&#8211;|–|—/g;
+const normalisePeriod = (value: string) => value.replace(DASH, '-').replace(/\s+/g, ' ').trim();
+
+const fallbackSyncPlugin = (): Plugin => ({
+  name: 'check-noscript-fallback',
+  transformIndexHtml: {
+    order: 'pre',
+    handler(html) {
+      const rows = [...html.matchAll(/<li data-exp="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)];
+      if (rows.length === 0) {
+        throw new Error(
+          'check-noscript-fallback: no <li data-exp="..."> rows found in index.html. ' +
+            'The fallback role list lost its data-exp attributes, so it is no longer checked.'
+        );
+      }
+
+      const problems: string[] = [];
+      for (const [, id, body] of rows) {
+        const entry = experiences.find((item) => item.id === id);
+        if (!entry) {
+          problems.push(`${id}: no entry with this id in src/data/experience.ts`);
+          continue;
+        }
+        const shown = normalisePeriod(body.match(/<span class="ns-when">([\s\S]*?)<\/span>/)?.[1] ?? '');
+        const allowed = [entry.period, ...(entry.subSections ?? []).map((sub) => sub.period)]
+          .filter((value): value is string => Boolean(value))
+          .map(normalisePeriod);
+        if (!allowed.includes(shown)) {
+          problems.push(
+            `${id}: fallback says "${shown}", source says ${allowed.map((v) => `"${v}"`).join(' or ')}`
+          );
+        }
+      }
+
+      if (problems.length > 0) {
+        throw new Error(
+          'The no-JS fallback in index.html has drifted from src/data/experience.ts:\n  - ' +
+            problems.join('\n  - ') +
+            '\nUpdate the <noscript> block (and public/llms.txt, which is not checked).'
+        );
+      }
+      return html;
+    },
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), cspPlugin(), noscriptPreviewPlugin()],
+  plugins: [react(), tailwindcss(), cspPlugin(), noscriptPreviewPlugin(), fallbackSyncPlugin()],
   resolve: { alias: { '@': '/src' } },
   build: {
     target: 'es2022',

@@ -1,0 +1,27 @@
+/* TEAM */
+
+    Designer, developer, author: Arnav Dashaputra
+    Site: https://dashaputra.net
+    GitHub: @ArnavD74
+    Location: New Jersey, USA
+
+
+/* THANKS */
+
+    Paras Parekh and Marisa Narula, for the kind words.
+
+
+/* SITE */
+
+    Language: English
+    Doctype: HTML5
+    Standards: HTML5, CSS3, ECMAScript 2022
+    Components: React 19, TypeScript, Vite, Tailwind CSS, Framer Motion
+    Typefaces: Clash Display, Satoshi, JetBrains Mono — and two glyphs of
+               Quicksand, for a single ":]"
+    Software: VS Code, Figma
+
+    There is a robots.txt for crawlers and an llms.txt for language models.
+    This one is for you.
+
+    Press / on the site for the commands.

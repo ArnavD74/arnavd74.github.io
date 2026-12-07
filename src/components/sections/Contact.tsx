@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
-import { useRef } from 'react';
 import { contact } from '../../data/contact';
+import { copyText } from '../../lib/clipboard';
+import { useToast } from '../../hooks/useToast';
 import { riseIn } from '../../lib/motion';
 import Reveal from '../ui/Reveal';
 import SectionHeader from '../ui/SectionHeader';
@@ -49,23 +50,59 @@ const contactItems = [
   },
 ];
 
-const Contact: React.FC = () => {
-  const sectionRef = useRef<HTMLElement>(null);
+const DESCRIBED_BY = 'say-hello-hint';
 
+const Contact: React.FC = () => {
+  const toast = useToast();
+
+
+  /*
+   * The primary CTA used to be a bare `mailto:`, which on a machine with no
+   * registered mail handler — a locked-down enterprise image, a Chromebook, a
+   * browser-only setup — produced nothing at all: no client, no error, no
+   * feedback. Copying always works, and the toast is what makes it legible.
+   * The Email row in the right-hand column still offers `mailto:` for anyone
+   * who does want their client to open.
+   */
+  const copyEmail = async () => {
+    const copied = await copyText(contact.email);
+    toast(
+      copied
+        ? { message: 'copied', value: contact.email }
+        : {
+            message: 'couldn’t reach the clipboard — copy it manually:',
+            value: contact.email,
+            tone: 'warn',
+          }
+    );
+  };
+
+  // Asymmetric padding. This section ends on its content, so the full bottom
+  // rhythm left 176px of dead ground between the last control and the footer
+  // rule. The page should end on the CTA, not on a void.
   return (
-    <section ref={sectionRef} id="contact" className="py-28 md:py-44 relative">
+    <section id="contact" className="pt-28 md:pt-44 pb-16 md:pb-20 relative">
       <div className="max-w-7xl mx-auto px-6">
+        {/*
+          Full-bleed, like every other section header. Nested inside the left
+          grid column it was the only h2 on the site constrained to half the
+          measure, so "Get in Touch" wrapped onto two lines at 1440 while
+          "Background", "Career" and "Kind Words" all set on one — the section
+          read as a different template.
+        */}
+        <SectionHeader index="100" label="Contact" title="Get in Touch" />
+
+        {/*
+          min-w-0 on both tracks: the contact rows below contain nowrap, truncated
+          values whose min-content width (307px, from linkedin.com/in/dashaputra)
+          otherwise sizes the single implicit track at 320px and pushes every
+          child past the viewport. The min-w-0 already inside the card is a level
+          too deep to help, because it is the track, not the card, being
+          over-sized.
+        */}
         <div className="grid md:grid-cols-2 gap-16 md:gap-24">
           {/* Left column */}
-          <div>
-            <SectionHeader
-              index="100"
-              label="Contact"
-              title="Get in Touch"
-              sectionRef={sectionRef}
-              className="mb-12 md:mb-16"
-            />
-
+          <div className="min-w-0">
             <Reveal variants={riseIn} delay={0.3} margin="100px 0px">
               <p className="text-frost text-lg md:text-xl leading-relaxed mb-10">
                 I'm always looking for new opportunities.
@@ -74,11 +111,13 @@ const Contact: React.FC = () => {
               </p>
 
               <div className="flex flex-wrap gap-4">
-                <motion.a
-                  href={`mailto:${contact.email}`}
+                <motion.button
+                  type="button"
+                  onClick={copyEmail}
+                  aria-describedby={DESCRIBED_BY}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  className="btn-primary text-base"
+                  className="btn-primary text-base cursor-pointer"
                 >
                   <svg
                     aria-hidden="true"
@@ -95,7 +134,13 @@ const Contact: React.FC = () => {
                     />
                   </svg>
                   Say Hello
-                </motion.a>
+                </motion.button>
+                {/* "Say Hello" names the intent, not the mechanism, so the
+                    mechanism is supplied to assistive tech rather than left to
+                    be discovered by pressing it. */}
+                <span id={DESCRIBED_BY} className="sr-only">
+                  Copies {contact.email} to your clipboard
+                </span>
 
                 <motion.a
                   href={contact.resumeUrl}
@@ -126,7 +171,7 @@ const Contact: React.FC = () => {
           </div>
 
           {/* Right column */}
-          <div className="flex items-center">
+          <div className="flex items-center min-w-0">
             <ul className="space-y-4 w-full">
               {contactItems.map((item, index) => (
                 <Reveal
@@ -181,6 +226,7 @@ const Contact: React.FC = () => {
           </div>
         </div>
       </div>
+
     </section>
   );
 };

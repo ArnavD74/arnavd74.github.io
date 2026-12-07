@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { experiences } from '../../data/experience';
 import Reveal from '../ui/Reveal';
 import ScrollReveal from '../ui/ScrollReveal';
@@ -24,12 +23,10 @@ const PointList: React.FC<{ points: string[]; className?: string }> = ({ points,
 );
 
 const Experience: React.FC = () => {
-  const sectionRef = useRef<HTMLElement>(null);
-
   return (
-    <section ref={sectionRef} id="experience" className="py-28 md:py-44 relative">
+    <section id="experience" className="py-28 md:py-44 relative">
       <div className="max-w-7xl mx-auto px-6">
-        <SectionHeader index="10" label="Experience" title="Career" sectionRef={sectionRef} />
+        <SectionHeader index="10" label="Experience" title="Career" />
 
         {/* Timeline */}
         <div className="relative">
@@ -76,45 +73,69 @@ const Experience: React.FC = () => {
                       className={`flex-1 md:w-[calc(50%-3rem)] ${isLeft ? 'md:pr-14' : 'md:pl-14'}`}
                     >
                       <div className="group timeline-card relative">
-                        {/* Period badge */}
-                        <div className="mb-4">
-                          <span
-                            className="inline-block px-3 py-1.5 bg-slate/80 border border-zinc/25 rounded-lg
-                                       font-mono text-[11px] text-cyan tracking-wide"
-                          >
-                            {exp.period}
-                          </span>
-                        </div>
+                        {/*
+                          Organisation first, then role, then the circumstances
+                          — in that order on every card, without exception.
 
-                        {/* Company & title */}
+                          The card used to open with the period as a bordered,
+                          filled, cyan badge: the only saturated element in it,
+                          given to the least important of the three facts. That
+                          badge is gone and the period now sits with the location
+                          in one mono meta line, with cyan reserved for the thing
+                          it should actually signal here — a role still current.
+
+                          The company leads rather than the role because three of
+                          these entries (both Code Ninjas, Cougar Robotics) cover
+                          several roles at one organisation and so have no single
+                          title to lead with. Leading on `title ?? company` made
+                          those three open on the company while the other ten
+                          opened on the role. The organisation is the one field
+                          every entry has, so it is the one that can be line 1
+                          every time.
+                        */}
                         <h3 className="font-display font-bold text-lg md:text-xl text-white group-hover:text-cyan transition-colors duration-500">
                           {exp.company}
                         </h3>
                         {exp.title && (
-                          <p className="font-body font-medium text-frost/80 mt-1 mb-1">{exp.title}</p>
+                          <p className="font-body font-medium text-frost/80 mt-1">{exp.title}</p>
                         )}
-                        <p className="font-mono text-[11px] text-ash mb-5 flex items-center gap-1.5">
-                          <svg
-                            aria-hidden="true"
-                            className="w-3 h-3 shrink-0"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={1.5}
-                              d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                            />
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={1.5}
-                              d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                            />
-                          </svg>
-                          {exp.location}
+
+                        <p className="font-mono text-[11px] text-ash mt-2 mb-5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                          <span className={`flex items-center gap-1.5 ${isPresent ? 'text-cyan' : ''}`}>
+                            {isPresent && (
+                              <span
+                                aria-hidden="true"
+                                className="w-1.5 h-1.5 rounded-full bg-cyan shrink-0"
+                              />
+                            )}
+                            {exp.period}
+                          </span>
+                          <span aria-hidden="true" className="text-zinc/50">
+                            ·
+                          </span>
+                          <span className="flex items-center gap-1.5">
+                            <svg
+                              aria-hidden="true"
+                              className="w-3 h-3 shrink-0"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={1.5}
+                                d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+                              />
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={1.5}
+                                d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+                              />
+                            </svg>
+                            {exp.location}
+                          </span>
                         </p>
 
                         {/* Tagline — prominent summary */}

@@ -1,33 +1,24 @@
 import { useState, useEffect, useRef } from 'react';
 
-/** Dev overlay: press "F" to toggle a live frame-rate readout. */
-const FPSCounter: React.FC = () => {
+interface FPSCounterProps {
+  visible: boolean;
+}
+
+/**
+ * Frame-rate readout, summoned by typing "fps" (bound in Commands).
+ *
+ * Previously bound to a bare "f", which was why it could not ship: a single
+ * letter is pressed by accident and collides with extensions that bind it
+ * (Vimium's link hints), so visitors could summon an unexplained readout with
+ * no idea what it was. A three-letter sequence is only ever typed on purpose.
+ *
+ * The rAF loop starts only once visible, so while hidden this costs nothing.
+ */
+const FPSCounter: React.FC<FPSCounterProps> = ({ visible }) => {
   const [fps, setFps] = useState(0);
-  const [visible, setVisible] = useState(false);
   const frameCount = useRef(0);
   // Seeded in the effect, not here — performance.now() during render is impure.
   const lastTime = useRef(0);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'f' && e.key !== 'F') return;
-      // Ignore the shortcut while typing, or when it is part of a chord that
-      // means something else to the browser (Ctrl/Cmd+F, etc.).
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-      setVisible((v) => !v);
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
 
   useEffect(() => {
     if (!visible) return;
@@ -60,7 +51,10 @@ const FPSCounter: React.FC = () => {
   return (
     <div
       aria-hidden="true"
-      className="fixed top-4 left-4 z-[9999] px-3 py-1.5 bg-obsidian/90 backdrop-blur-sm rounded border border-zinc/30"
+      // Bottom-left, not top-left: the skip link materialises at top-4 left-4
+      // when focused, and a z-9999 overlay sitting on it would hide the first
+      // thing a keyboard user reaches.
+      className="fixed bottom-4 left-4 z-[9999] px-3 py-1.5 bg-obsidian/90 backdrop-blur-sm rounded border border-zinc/30"
     >
       <span className="font-mono text-xs text-cyan">{fps}</span>
       <span className="font-mono text-xs text-ash ml-1">FPS</span>

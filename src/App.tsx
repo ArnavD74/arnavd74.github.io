@@ -1,5 +1,6 @@
 import Home from './pages/Home';
-import FPSCounter from './components/ui/FPSCounter';
+import Commands from './components/ui/Commands';
+import ToastProvider from './components/ui/ToastProvider';
 
 /**
  * Single-page site: there is nothing to route.
@@ -10,10 +11,12 @@ import FPSCounter from './components/ui/FPSCounter';
  */
 function App() {
   return (
-    <>
-      <FPSCounter />
+    <ToastProvider>
+      {/* The typed-command layer: help panel, resume shortcut, frame-rate
+          readout, cat. Renders nothing until something is summoned. */}
+      <Commands />
       <Home />
-    </>
+    </ToastProvider>
   );
 }
 

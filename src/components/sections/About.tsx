@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { revealMargin } from '../../lib/motion';
@@ -86,9 +86,35 @@ const MarqueeRow = ({
   paused?: boolean;
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef(0);
+  const [onScreen, setOnScreen] = useState(true);
 
   useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
+
+  /*
+   * Park the animation while the row is off screen.
+   *
+   * A running CSS animation costs the browser a style recalculation every
+   * frame whether or not anyone can see it, and these rows ran for the whole
+   * life of the page. Measured on an idle page scrolled into Experience:
+   * script time is 0.42%, so there is no JS loop to blame — the per-frame work
+   * is the style system servicing animations, and the marquee was the only
+   * always-on contributor left. The wave strips already cull themselves with
+   * content-visibility; this is the same idea via the animation itself.
+   *
+   * rootMargin keeps it running slightly beyond the fold so it is never caught
+   * mid-start as the section scrolls in.
+   */
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), {
+      rootMargin: '200px 0px',
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   /** Eases the CSS animation's playbackRate instead of snapping it. */
   const easeRate = (target: number) => {
@@ -116,6 +142,7 @@ const MarqueeRow = ({
 
   return (
     <div
+      ref={containerRef}
       className="marquee-container relative overflow-hidden py-1 md:py-2 mb-1.5 md:mb-3 marquee-fade"
       onMouseEnter={slow}
       onMouseLeave={resume}
@@ -126,27 +153,40 @@ const MarqueeRow = ({
       <div
         ref={trackRef}
         className={`marquee-track flex w-max ${reverse ? 'marquee-reverse' : ''}`}
-        style={speed ? { animationDuration: speed } : undefined}
+        style={{
+          ...(speed ? { animationDuration: speed } : null),
+          animationPlayState: onScreen ? 'running' : 'paused',
+        }}
       >
         {/* The list is rendered twice so translateX(-50%) loops seamlessly — the
             two halves must stay layout-identical, hence the same element and
             classes for both. The second half is decorative, so it is hidden from
-            assistive tech and taken out of the tab order instead of being read
-            and tabbed through twice. */}
+            assistive tech rather than read out twice.
+
+            These are spans, not links. Each tag used to be an anchor to the
+            technology's own marketing site, which made this one decorative
+            component 44 of the page's 76 tab stops — 58% of the whole keyboard
+            path, sitting between the hero and every piece of real content, and
+            animating horizontally while focused so the ring jumped across the
+            viewport. "Skip to content" targets #about, whose only focusables
+            were these, so the link labelled "skip to content" delivered a
+            keyboard user into 44 links to other companies' websites.
+
+            Dropping the links rather than only the tab stops is the honest fix:
+            a destination mouse users can reach and keyboard users cannot is the
+            thing to avoid, and nobody comes to this portfolio for a route to
+            python.org. Every technology name is still here, and the URLs remain
+            in the data above, so restoring them is a one-line change. */}
         {[...items, ...items].map((tech, i) => {
           const duplicate = i >= items.length;
           return (
-            <a
+            <span
               key={`${tech.name}-${i}`}
-              href={tech.url}
-              target="_blank"
-              rel="noopener noreferrer"
               aria-hidden={duplicate || undefined}
-              tabIndex={duplicate ? -1 : undefined}
-              className="tag mx-1 md:mx-1.5 inline-block cursor-pointer shrink-0 text-[10px] md:text-xs px-2 py-1 md:px-3 md:py-1.5"
+              className="tag mx-1 md:mx-1.5 inline-block shrink-0 text-[10px] md:text-xs px-2 py-1 md:px-3 md:py-1.5"
             >
               {tech.name}
-            </a>
+            </span>
           );
         })}
       </div>
@@ -155,15 +195,17 @@ const MarqueeRow = ({
 };
 
 const About: React.FC = () => {
-  const sectionRef = useRef<HTMLElement>(null);
   const isMobile = useIsMobile();
   const prefersReducedMotion = usePrefersReducedMotion();
   const margin = revealMargin(isMobile);
 
+  // Asymmetric padding. This section ends on the marquee, which is itself
+  // mostly air, so the trailing rhythm is halved: at the full value it stacked
+  // with Experience's top padding into a ~350px gap before the "Career" header.
   return (
-    <section ref={sectionRef} id="about" className="py-28 md:py-44 relative">
+    <section id="about" className="pt-28 md:pt-44 pb-16 md:pb-24 relative">
       <div className="max-w-7xl mx-auto px-6">
-        <SectionHeader index="1" label="About" title="Background" sectionRef={sectionRef} />
+        <SectionHeader index="1" label="About" title="Background" />
 
         {/* Main content grid */}
         <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-start">
@@ -193,15 +235,32 @@ const About: React.FC = () => {
                 <div className="absolute -top-3 -left-3 w-6 h-6 border-l-2 border-t-2 border-cyan" />
                 <div className="absolute -bottom-3 -right-3 w-6 h-6 border-r-2 border-b-2 border-cyan" />
                 <div className="relative aspect-square rounded-lg overflow-hidden bg-graphite">
-                  <img
-                    src="/images/pfp2.png"
-                    alt="Arnav Dashaputra"
-                    width={512}
-                    height={512}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.03]"
-                  />
+                  {/* Was a single 392KB PNG — the largest asset on the site by a wide
+                      margin, for a photograph. AVIF lands the same 643px image in 20KB
+                      and WebP in 25KB; the JPEG is the final fallback and is also what
+                      the structured data in index.html points at, crawlers being the one
+                      client that cannot be assumed to decode either of the first two.
+                      width/height are the real intrinsic 643, not the 512 declared
+                      before — both square, so the box was always the right shape, but
+                      the numbers were simply wrong. */}
+                  <picture>
+                    <source srcSet="/images/pfp2.avif" type="image/avif" />
+                    <source srcSet="/images/pfp2.webp" type="image/webp" />
+                    <img
+                      src="/images/pfp2.jpg"
+                      // "Arnav Dashaputra" implied a portrait, and this
+                      // deliberately is not one — he is turned away, in front
+                      // of a wall of framed drawings. The composition is the
+                      // only art-directed choice on the page, and the old alt
+                      // text gave a non-sighted visitor no sense of it.
+                      alt="Arnav Dashaputra in profile, turned away from the camera toward a wall of framed drawings"
+                      width={643}
+                      height={643}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.03]"
+                    />
+                  </picture>
                   <div className="absolute inset-0 bg-obsidian/10" />
                 </div>
               </div>
@@ -216,15 +275,15 @@ const About: React.FC = () => {
               Technologies I Work With
             </h3>
 
-            {/* Desktop: 2 long rows */}
-            <div className="hidden md:block">
-              <MarqueeRow items={techRow1} paused={prefersReducedMotion} />
-              <MarqueeRow items={techRow2} reverse paused={prefersReducedMotion} />
-            </div>
-
-            {/* Mobile: 4 shorter rows, faster */}
-            <div className="md:hidden">
-              {mobileRows.map((row, i) => (
+            {/*
+              One layout, chosen in JS. Both used to render on every load with
+              one hidden by a breakpoint class — and because each row prints its
+              list twice for the seamless loop, that was 176 tag elements in the
+              DOM where 88 are ever visible. Mobile: 4 shorter rows, faster.
+              Desktop: 2 long ones.
+            */}
+            {isMobile ? (
+              mobileRows.map((row, i) => (
                 <MarqueeRow
                   key={i}
                   items={row}
@@ -232,8 +291,13 @@ const About: React.FC = () => {
                   reverse={i % 2 === 1}
                   paused={prefersReducedMotion}
                 />
-              ))}
-            </div>
+              ))
+            ) : (
+              <>
+                <MarqueeRow items={techRow1} paused={prefersReducedMotion} />
+                <MarqueeRow items={techRow2} reverse paused={prefersReducedMotion} />
+              </>
+            )}
           </Reveal>
         </ScrollReveal>
       </div>

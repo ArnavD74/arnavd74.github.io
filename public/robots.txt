@@ -1,3 +1,6 @@
+# There is an llms.txt here for language models and a humans.txt for people.
+# This file is for the crawlers. Hello to all three of you.
+
 User-agent: *
 Allow: /
 

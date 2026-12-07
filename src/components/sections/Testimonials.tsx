@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { riseIn } from '../../lib/motion';
 import Reveal from '../ui/Reveal';
 import SectionHeader from '../ui/SectionHeader';
@@ -28,12 +27,10 @@ const testimonials: Testimonial[] = [
 ];
 
 const Testimonials: React.FC = () => {
-  const sectionRef = useRef<HTMLElement>(null);
-
   return (
-    <section ref={sectionRef} id="testimonials" className="py-28 md:py-44 relative">
+    <section id="testimonials" className="py-28 md:py-44 relative">
       <div className="max-w-7xl mx-auto px-6">
-        <SectionHeader index="11" label="Testimonials" title="Kind Words" sectionRef={sectionRef} />
+        <SectionHeader index="11" label="Testimonials" title="Kind Words" />
 
         <div className="grid md:grid-cols-2 gap-6 md:gap-8">
           {testimonials.map((t, index) => (
@@ -73,9 +70,13 @@ const Testimonials: React.FC = () => {
                   <p className="font-body font-semibold text-sm text-frost group-hover:text-white transition-colors">
                     {t.name}
                   </p>
-                  <p className="font-mono text-[10px] text-ash truncate" title={t.title}>
-                    {t.title}
-                  </p>
+                  {/* The credential is what gives the quote its weight — a Managing
+                      Director at State Street saying it is the claim, not the sentence.
+                      It was the smallest, dimmest type on the page at 10px ash, inside a
+                      truncate that cut it to "Managing Director, State St…" on a narrow
+                      screen, recoverable only via a title attribute no touch device can
+                      surface. 12px silver, and allowed to wrap. */}
+                  <p className="font-mono text-xs text-silver leading-snug">{t.title}</p>
                 </div>
               </figcaption>
             </Reveal>

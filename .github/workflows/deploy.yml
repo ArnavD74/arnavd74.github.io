@@ -30,6 +30,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Typechecking is already gated — `npm run build` runs `tsc -b` first —
+      # but nothing ran the linter, so lint regressions could reach master.
+      - name: Lint
+        run: npm run lint
+
       - name: Build
         run: npm run build
 

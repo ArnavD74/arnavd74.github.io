@@ -1,4 +1,5 @@
 import { useRef, useEffect } from 'react';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 
 interface Particle {
   x: number;
@@ -101,10 +102,15 @@ const buildSprites = (): HTMLCanvasElement[] =>
 const ParticleNetwork: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
+    // Null whenever the render below has bailed for reduced motion, so this is
+    // also the guard that keeps the simulation from starting. Listed in the
+    // deps so flipping the OS setting mid-session starts or stops the field
+    // rather than leaving a blank canvas behind.
     if (!canvas || !container) return;
 
     const ctx = canvas.getContext('2d');
@@ -168,6 +174,14 @@ const ParticleNetwork: React.FC = () => {
       mouse.y = -1000;
     };
 
+    /*
+     * Touch has no mouseleave. Browsers synthesise a single mousemove at the
+     * tap point for compatibility, which moved `mouse` there, and nothing ever
+     * moved it back — so a tap left a permanent dent in the field at that spot
+     * for the life of the page. Resetting on touch end restores the same
+     * decay-to-nothing behaviour a departing cursor gets.
+     */
+
     const handleClick = () => {
       attractionTimer = CONFIG.pullLength;
     };
@@ -179,6 +193,8 @@ const ParticleNetwork: React.FC = () => {
     ro.observe(container);
     container.addEventListener('mousemove', handleMouseMove, { passive: true });
     container.addEventListener('mouseleave', handleMouseLeave, { passive: true });
+    container.addEventListener('touchend', handleMouseLeave, { passive: true });
+    container.addEventListener('touchcancel', handleMouseLeave, { passive: true });
     container.addEventListener('click', handleClick);
 
     const io = new IntersectionObserver(([e]) => {
@@ -331,10 +347,20 @@ const ParticleNetwork: React.FC = () => {
       io.disconnect();
       container.removeEventListener('mousemove', handleMouseMove);
       container.removeEventListener('mouseleave', handleMouseLeave);
+      container.removeEventListener('touchend', handleMouseLeave);
+      container.removeEventListener('touchcancel', handleMouseLeave);
       container.removeEventListener('click', handleClick);
       cancelAnimationFrame(frameId);
     };
-  }, []);
+  }, [prefersReducedMotion]);
+
+  /*
+   * A full-screen field of drifting, pointer-reactive particles is precisely
+   * what this preference exists to suppress. index.css said "the wave field and
+   * particle canvas opt out in their components" but only WaveBackground
+   * actually did; this canvas kept simulating at 30fps under reduce.
+   */
+  if (prefersReducedMotion) return null;
 
   return (
     <div ref={containerRef} aria-hidden="true" className="absolute inset-0 overflow-hidden">

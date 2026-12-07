@@ -2,6 +2,7 @@ import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion'
 import { useState, useEffect, useRef } from 'react';
 import { Link as ScrollLink } from 'react-scroll';
 import ParticleNetwork from '../visualization/ParticleNetwork';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { EASE_OUT_EXPO } from '../../lib/motion';
 
 const HINT_STORAGE_KEY = 'hero-click-hint-shown';
@@ -30,6 +31,7 @@ const Hero: React.FC = () => {
   const [showHint, setShowHint] = useState(false);
   const [showParticles, setShowParticles] = useState(true);
   const sectionRef = useRef<HTMLElement>(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   // Scroll-driven parallax
   const { scrollY } = useScroll();
@@ -89,6 +91,25 @@ const Hero: React.FC = () => {
   // have dwelled on the hero for a while.
   useEffect(() => {
     if (readFlag(HINT_STORAGE_KEY)) return;
+    // Under reduced motion the particle field is not rendered at all, so the
+    // nudge would be advertising an affordance that does not exist.
+    if (prefersReducedMotion) return;
+    /*
+     * Pointer capability, not viewport width. The field's interesting behaviour
+     * is the repel on `mousemove`; only a brief attraction pulse is bound to
+     * `click`. A touch device has no mousemove, so someone following the
+     * instruction got one 12-frame pulse and nothing else — the hint advertised
+     * a feature their hardware does not have, in a word ("clicking") that does
+     * not describe what they would be doing anyway.
+     *
+     * Phrased as "suppress when coarse" rather than "require fine and hover",
+     * so it fails open. Those are not reliably true even on a real mouse:
+     * headless Chrome reports `hover: none` and `pointer: fine` false outright,
+     * and VMs and remote sessions do the same. `pointer: coarse` reflects the
+     * primary input, so a touchscreen laptop with a mouse attached still counts
+     * as fine and still gets the hint, which is correct — mousemove works there.
+     */
+    if (window.matchMedia('(pointer: coarse)').matches) return;
     const section = sectionRef.current;
     if (!section) return;
 
@@ -111,7 +132,7 @@ const Hero: React.FC = () => {
           timer = undefined;
         }
       },
-      { threshold: 0.5 }
+      { threshold: 0.5 },
     );
 
     observer.observe(section);
@@ -119,7 +140,7 @@ const Hero: React.FC = () => {
       observer.disconnect();
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, []);
+  }, [prefersReducedMotion]);
 
   // Drop the canvas entirely once the hero is well out of view, so a long scroll
   // down the page is not paying for an offscreen particle simulation.
@@ -157,7 +178,7 @@ const Hero: React.FC = () => {
       {/* Subtle grid */}
       <div aria-hidden="true" className="absolute inset-0 grid-bg opacity-50" />
 
-      {/* Particle network */}
+      {/* Particle network. Opts itself out under reduced motion. */}
       {showParticles && <ParticleNetwork />}
 
       {/* Bottom fade */}
@@ -231,6 +252,54 @@ const Hero: React.FC = () => {
             </p>
           </div>
         </div>
+
+        {/*
+          Click hint.
+
+          Anchored to the bottom of the text column rather than to a viewport
+          percentage. The old `md:left-[68%]` was measured against a name set in
+          `clamp(3.5rem, 11vw, 10rem)`, which only stops growing above ~1454px —
+          so at exactly 1440 the glyphs reached 986px and the hint started at
+          979px, and "Dashaputra" painted straight over it. It read as
+          "RY CLICKING". It cleared at 1280, 1024 and 1728, which is why it
+          looked fine everywhere except one of the most common desktop widths.
+
+          `top-full` puts it below the whole block whatever the name wraps to,
+          so no width can bring the two together again. Absolute rather than in
+          flow so appearing and disappearing never moves the name.
+        */}
+        <AnimatePresence>
+          {showHint && (
+            <motion.div
+              // Purely visual nudge for a purely visual affordance: the canvas
+              // it points at is itself aria-hidden and has no keyboard handler,
+              // so announcing "try clicking" sent screen-reader users after a
+              // target that does not exist for them.
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.8 }}
+              className="absolute left-6 top-full mt-8 md:mt-10 z-30 pointer-events-none
+                         flex items-center gap-3 md:gap-5 text-frost/30 md:text-frost/50"
+            >
+              <span className="text-xs md:text-sm tracking-[0.2em] uppercase font-light">
+                try clicking
+              </span>
+              <svg
+                aria-hidden="true"
+                className="w-5 h-5 md:w-7 md:h-7 text-cyan/30 md:text-cyan/40"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              >
+                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Scroll CTA - pinned to bottom of viewport */}
@@ -264,7 +333,12 @@ const Hero: React.FC = () => {
               viewBox="0 0 24 24"
               stroke="currentColor"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 9l-7 7-7-7" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.5}
+                d="M19 9l-7 7-7-7"
+              />
             </svg>
           </motion.span>
         </ScrollLink>
@@ -273,9 +347,18 @@ const Hero: React.FC = () => {
       {/* Corner accents with scroll */}
       {[
         { pos: 'top-8 left-8 border-l border-t origin-top-left', delay: 1 },
-        { pos: 'top-8 right-8 border-r border-t origin-top-right', delay: 1.05 },
-        { pos: 'bottom-8 left-8 border-l border-b z-20 origin-bottom-left', delay: 1.1 },
-        { pos: 'bottom-8 right-8 border-r border-b z-20 origin-bottom-right', delay: 1.15 },
+        {
+          pos: 'top-8 right-8 border-r border-t origin-top-right',
+          delay: 1.05,
+        },
+        {
+          pos: 'bottom-8 left-8 border-l border-b z-20 origin-bottom-left',
+          delay: 1.1,
+        },
+        {
+          pos: 'bottom-8 right-8 border-r border-b z-20 origin-bottom-right',
+          delay: 1.15,
+        },
       ].map((accent) => (
         <motion.div
           key={accent.pos}
@@ -287,36 +370,6 @@ const Hero: React.FC = () => {
           className={`absolute w-20 h-20 border-zinc/15 ${accent.pos}`}
         />
       ))}
-
-      {/* Click hint */}
-      <AnimatePresence>
-        {showHint && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.8 }}
-            className="absolute z-30 pointer-events-none flex items-center gap-3
-                       left-6 top-[70%] text-frost/30
-                       md:left-[68%] md:top-[56%] md:text-frost/50 md:gap-5"
-          >
-            <span className="text-xs md:text-sm tracking-[0.2em] uppercase font-light">
-              try clicking
-            </span>
-            <svg
-              aria-hidden="true"
-              className="w-5 h-5 md:w-7 md:h-7 text-cyan/30 md:text-cyan/40"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            >
-              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </section>
   );
 };

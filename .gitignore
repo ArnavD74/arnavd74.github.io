@@ -17,6 +17,10 @@ old_site/
 
 # Claude Code temp files
 tmpclaude-*
+.claude/
+# Local tooling output, not part of the site
+.impeccable/
+docs/
 
 # Editor directories and files
 .vscode/*
@@ -28,5 +32,9 @@ tmpclaude-*
 *.njsproj
 *.sln
 *.sw?
-.claude/
-*.md
+
+# NOTE: a bare `*.md` used to sit here. It ignored every markdown file in the
+# repository, which meant `git ls-files '*.md'` returned nothing at all: the
+# project had no README on GitHub, docs/ was untracked, and any future
+# documentation would have been silently dropped on `git add`. Scratch markdown
+# is already covered by `tmpclaude-*` and the tooling directories above.

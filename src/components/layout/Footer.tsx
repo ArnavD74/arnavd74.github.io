@@ -208,6 +208,7 @@ const Footer: React.FC = () => {
                 </a>
               ))}
             </div>
+
           </div>
         </div>
       </div>
@@ -230,6 +231,20 @@ const Footer: React.FC = () => {
               |
             </span>
             <p className="font-mono text-xs text-ash whitespace-nowrap">2019 - {currentYear}</p>
+          </Reveal>
+
+          {/*
+            The signpost to the typed commands. Nothing else on the page
+            mentions they exist, so without this the help panel is reachable
+            only by guessing — and a shortcut nobody can find is not a feature.
+            Between the byline and the credits button, in the same mono/ash
+            treatment as both, so it reads as part of the footer's furniture
+            rather than an announcement.
+          */}
+          <Reveal variants={entranceVariants} delay={0.45}>
+            <p className="font-mono text-xs text-ash">
+              press <span className="text-cyan">/</span> for commands
+            </p>
           </Reveal>
 
           <Reveal variants={entranceVariants} delay={0.55}>
