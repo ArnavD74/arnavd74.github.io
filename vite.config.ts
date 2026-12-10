@@ -49,6 +49,59 @@ const cspPlugin = (): Plugin => ({
 });
 
 /**
+ * /.well-known/security.txt (RFC 9116), generated into the build output.
+ *
+ * Generated rather than committed to public/ because `Expires` is a required
+ * field, and an expired security.txt advertises an unmaintained reporting
+ * channel — worse than publishing none at all. Deriving the date here means
+ * every deploy renews it, so the only way it goes stale is a year without a
+ * push. (If that ever looks likely, a `schedule:` trigger on deploy.yml would
+ * refresh it without needing a content change.)
+ *
+ * The RFC recommends an expiry *less* than a year out, hence a year minus a
+ * day. Truncated to midnight UTC so rebuilds on the same day produce an
+ * identical file instead of one that differs by the clock.
+ *
+ * Build-only, like the CSP: nothing reads this in dev, and `vite preview`
+ * serves the real artifact out of dist/.
+ *
+ * Canonical names the apex only. The CNAME in public/ makes GitHub Pages
+ * redirect arnavd74.github.io to dashaputra.net, so that is the one origin
+ * this file is ever actually served from.
+ */
+const securityTxt = () => {
+  const expires = new Date();
+  expires.setUTCHours(0, 0, 0, 0);
+  expires.setUTCFullYear(expires.getUTCFullYear() + 1);
+  expires.setUTCDate(expires.getUTCDate() - 1);
+
+  return (
+    [
+      '# Found something? The address below reaches me directly.',
+      '# There is a humans.txt for people and an llms.txt for language models.',
+      '',
+      'Contact: mailto:arnav@dashaputra.net',
+      `Expires: ${expires.toISOString().replace(/\.\d{3}Z$/, 'Z')}`,
+      'Preferred-Languages: en',
+      'Canonical: https://dashaputra.net/.well-known/security.txt',
+      'Hiring: https://dashaputra.net',
+    ].join('\n') + '\n'
+  );
+};
+
+const securityTxtPlugin = (): Plugin => ({
+  name: 'emit-security-txt',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({
+      type: 'asset',
+      fileName: '.well-known/security.txt',
+      source: securityTxt(),
+    });
+  },
+});
+
+/**
  * Dev-only preview of the no-JS fallback, at /noscript.
  *
  * A browser only renders <noscript> when scripting is *disabled*, so dropping
@@ -151,7 +204,14 @@ const fallbackSyncPlugin = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), cspPlugin(), noscriptPreviewPlugin(), fallbackSyncPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    cspPlugin(),
+    securityTxtPlugin(),
+    noscriptPreviewPlugin(),
+    fallbackSyncPlugin(),
+  ],
   resolve: { alias: { '@': '/src' } },
   build: {
     target: 'es2022',
